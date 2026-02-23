@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token      String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  accounts      Account[]
+  sessions      Session[]
+  profile       UserProfile?
+  supplements   Supplement[]
+  supplementLogs SupplementLog[]
+  onboarding    Onboarding?
+}
+
+model UserProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wakeTime      String?  // "07:00"
+  mealTimes     String?  // JSON array ["08:00","13:00","19:00"]
+  sleepTime     String?  // "22:00"
+  goals         String?  // JSON array ["sleep","energy","gym","focus"]
+  notificationsEnabled Boolean @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Onboarding {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goals         String   // JSON ["sleep","energy",...]
+  initialSupplements String? // JSON ["Vitamin D","Magnesium",...]
+  wakeTime      String?
+  mealTimes     String?
+  sleepTime     String?
+  completedAt   DateTime @default(now())
+}
+
+model Supplement {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  dosage      String   // e.g. "500mg"
+  scheduleTime String  // "08:00"
+  quantity    Int      @default(1)
+  frequency   String   @default("daily") // daily, twice_daily, weekly
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  logs        SupplementLog[]
+}
+
+model SupplementLog {
+  id           String     @id @default(cuid())
+  supplementId String
+  supplement   Supplement @relation(fields: [supplementId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  takenAt      DateTime   @default(now())
+  scheduledFor DateTime?
+  status       String     @default("taken") // taken, snoozed, missed
+}
