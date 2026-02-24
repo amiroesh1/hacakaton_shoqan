@@ -10,7 +10,7 @@ type Insights = {
   suggestions: string[];
   optimalSchedule?: { name: string; suggestedTime: string; reason: string }[];
   spacingRules?: string[];
-  source?: "gemini" | "built-in";
+  source?: "claude" | "built-in";
 };
 
 const sectionConfig = [
@@ -114,13 +114,13 @@ export default function InsightsPage() {
         </motion.button>
       </div>
 
-      {data?.source === "gemini" && (
+      {data?.source === "claude" && (
         <motion.p
           initial={{ opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
           className="text-xs text-emerald-600 mb-4 px-1 font-medium"
         >
-          ✓ Powered by Gemini — personalized recommendations for your routine
+          ✓ Powered by Claude — personalized recommendations for your routine
         </motion.p>
       )}
       {data?.source === "built-in" && (
@@ -129,7 +129,7 @@ export default function InsightsPage() {
           animate={{ opacity: 1, y: 0 }}
           className="text-xs text-slate-500 mb-4 px-1"
         >
-          Tips are based on your supplements and routine. Add GEMINI_API_KEY in .env for richer AI suggestions.
+          Tips are based on your supplements and routine. Add ANTHROPIC_API_KEY in .env for Claude AI suggestions.
         </motion.p>
       )}
 

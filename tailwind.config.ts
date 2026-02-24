@@ -26,6 +26,8 @@ const config: Config = {
         "fade-in": "fadeIn 0.4s ease-out",
         "slide-up": "slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
         "scale-in": "scaleIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "float": "float 5s ease-in-out infinite",
+        "glow-pulse": "glowPulse 2.5s ease-in-out infinite",
       },
       keyframes: {
         fadeIn: {
@@ -40,6 +42,18 @@ const config: Config = {
           "0%": { opacity: "0", transform: "scale(0.92)" },
           "100%": { opacity: "1", transform: "scale(1)" },
         },
+        float: {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-8px)" },
+        },
+        glowPulse: {
+          "0%, 100%": { opacity: "1", filter: "brightness(1)" },
+          "50%": { opacity: "0.95", filter: "brightness(1.05)" },
+        },
+      },
+      transitionTimingFunction: {
+        "smooth": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "bounce-soft": "cubic-bezier(0.34, 1.56, 0.64, 1)",
       },
     },
   },

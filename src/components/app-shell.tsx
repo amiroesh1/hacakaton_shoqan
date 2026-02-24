@@ -64,9 +64,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Main content */}
-      <main className="flex-1 app-content">
-        <div className="site-container py-6 md:py-8">{children}</div>
+      {/* Main content — subtle dot grid behind content */}
+      <main className="flex-1 app-content relative">
+        <div className="absolute inset-0 geo-dots pointer-events-none opacity-60" aria-hidden />
+        <div className="site-container py-6 md:py-8 relative">{children}</div>
       </main>
 
       {/* Mobile bottom nav */}

@@ -10,6 +10,8 @@ export function ProgressRing({ progress, size = SIZE }: { progress: number; size
   const c = 2 * Math.PI * r;
   const offset = c - (progress / 100) * c;
 
+  const isComplete = progress >= 100;
+
   return (
     <motion.div
       initial={{ scale: 0.8, opacity: 0 }}
@@ -17,11 +19,18 @@ export function ProgressRing({ progress, size = SIZE }: { progress: number; size
       transition={{ type: "spring", stiffness: 260, damping: 24 }}
       className="relative"
     >
+      {isComplete && (
+        <motion.div
+          className="absolute inset-0 rounded-full bg-white/20"
+          animate={{ scale: [1, 1.15, 1], opacity: [0.3, 0, 0.3] }}
+          transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+        />
+      )}
       <motion.svg
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        className="rotate-[-90deg] drop-shadow-[0_0_12px_rgba(99,102,241,0.35)]"
+        className={`rotate-[-90deg] ${isComplete ? "drop-shadow-[0_0_20px_rgba(255,255,255,0.4)]" : "drop-shadow-[0_0_12px_rgba(99,102,241,0.35)]"}`}
       >
         <circle
           cx={size / 2}

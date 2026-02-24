@@ -67,7 +67,11 @@ const container = {
 
 const item = {
   hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring" as const, stiffness: 380, damping: 28 },
+  },
 };
 
 type Stats = {
@@ -209,6 +213,19 @@ export function DashboardClient() {
           boxShadow: "0 20px 50px -20px rgba(99, 102, 241, 0.45), 0 0 0 1px rgba(255,255,255,0.08) inset",
         }}
       >
+        {/* Geometric accent — circle */}
+        <motion.div
+          className="absolute -right-12 -top-12 w-40 h-40 rounded-full bg-white/10"
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.3, type: "spring", stiffness: 200, damping: 25 }}
+        />
+        <motion.div
+          className="absolute right-8 top-4 w-20 h-20 rounded-full bg-white/5"
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.4, type: "spring", stiffness: 200, damping: 25 }}
+        />
         <motion.div
           className="absolute inset-0 opacity-30"
           style={{

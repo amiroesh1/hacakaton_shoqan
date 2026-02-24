@@ -57,8 +57,13 @@ function ChatContent() {
             messages: [...messages, userMessage].map((m) => ({ role: m.role, content: m.content })),
           }),
         });
-        const data = await res.json();
-        const reply = data.reply ?? "I couldn't respond. Try again.";
+        const data = await res.json().catch(() => ({}));
+        const reply =
+          typeof data?.reply === "string"
+            ? data.reply
+            : res.ok
+              ? "I couldn't respond. Try again."
+              : data?.error ?? "Request failed. Please try again.";
         setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       } catch {
         setMessages((prev) => [
@@ -89,7 +94,7 @@ function ChatContent() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">AI Chat</h1>
           <p className="text-slate-500 text-sm">Discuss your supplements, timing & suggestions</p>
-          <p className="text-xs text-slate-400 mt-0.5">Free tier: ~15 requests/min — wait a minute if you see rate limit.</p>
+          <p className="text-xs text-slate-400 mt-0.5">Powered by Claude — wait a minute if you see rate limit.</p>
         </div>
         <Link
           href="/insights"

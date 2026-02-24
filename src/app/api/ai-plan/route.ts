@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGeminiApiKey, generateWithGemini } from "@/lib/gemini";
+import { getAnthropicApiKey, generateWithClaude } from "@/lib/anthropic";
 
 type SupplementRow = { name: string; dosage: string; scheduleTime: string; frequency: string };
 
@@ -186,7 +186,7 @@ export async function GET() {
 
   const fallback = buildFallbackInsights(supplementList, wakeTime, sleepTime, mealTimes, goals);
 
-  if (!getGeminiApiKey()) {
+  if (!getAnthropicApiKey()) {
     return NextResponse.json({
       ...fallback,
       source: "built-in",
@@ -211,7 +211,7 @@ User data:
 
 Write tips in English, briefly. For optimalSchedule use specific times (e.g. "08:00", "20:00") based on absorption, meals, and sleep.`;
 
-    const raw = await generateWithGemini({ prompt, temperature: 0.4, maxOutputTokens: 1024 }) || "{}";
+    const raw = await generateWithClaude({ prompt, maxTokens: 1024 }) || "{}";
     const json = JSON.parse(raw.replace(/^```json?\s*|\s*```$/g, ""));
     const optimal = Array.isArray(json.optimalSchedule) ? json.optimalSchedule.slice(0, 15) : fallback.optimalSchedule;
     const spacing = Array.isArray(json.spacingRules) ? json.spacingRules.slice(0, 5) : fallback.spacingRules;
@@ -221,7 +221,7 @@ Write tips in English, briefly. For optimalSchedule use specific times (e.g. "08
       suggestions: Array.isArray(json.suggestions) ? json.suggestions.slice(0, 6) : fallback.suggestions,
       optimalSchedule: optimal,
       spacingRules: spacing,
-      source: "gemini",
+      source: "claude",
     });
   } catch {
     return NextResponse.json(

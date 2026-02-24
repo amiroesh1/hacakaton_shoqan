@@ -59,7 +59,7 @@ function AuthForm() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-4 py-12 relative overflow-hidden">
-      {/* Background orbs */}
+      {/* Background orbs + geometric shapes */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div
           className="absolute w-[32rem] h-[32rem] rounded-full bg-indigo-400/25 blur-3xl -top-40 -left-40"
@@ -76,6 +76,9 @@ function AuthForm() {
           animate={{ x: [0, 20, 0], scale: [1, 1.15, 1] }}
           transition={{ repeat: Infinity, duration: 8, ease: "easeInOut" }}
         />
+        {/* Geometric: soft circles */}
+        <div className="absolute top-20 right-[15%] w-32 h-32 rounded-full border border-indigo-300/20 animate-pulse-soft" />
+        <div className="absolute bottom-32 left-[10%] w-24 h-24 rounded-full border border-violet-300/15 animate-pulse-soft" style={{ animationDelay: "1s" }} />
       </div>
 
       <motion.div
