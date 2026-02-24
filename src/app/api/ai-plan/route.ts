@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import type { Onboarding, Supplement, UserProfile } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAnthropicApiKey, generateWithClaude } from "@/lib/anthropic";
@@ -145,14 +146,24 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [supplements, profile, onboarding] = await Promise.all([
-    prisma.supplement.findMany({
-      where: { userId: session.user.id },
-      orderBy: { scheduleTime: "asc" },
-    }),
-    prisma.userProfile.findUnique({ where: { userId: session.user.id } }),
-    prisma.onboarding.findUnique({ where: { userId: session.user.id } }),
-  ]);
+  let supplements: Supplement[] = [];
+  let profile: UserProfile | null = null;
+  let onboarding: Onboarding | null = null;
+
+  try {
+    [supplements, profile, onboarding] = await Promise.all([
+      prisma.supplement.findMany({
+        where: { userId: session.user.id },
+        orderBy: { scheduleTime: "asc" },
+      }),
+      prisma.userProfile.findUnique({ where: { userId: session.user.id } }),
+      prisma.onboarding.findUnique({ where: { userId: session.user.id } }),
+    ]);
+  } catch (error) {
+    console.error("AI plan Prisma error", error);
+    // On platforms where DATABASE_URL / SQLite is not available at build time (e.g. Vercel),
+    // we gracefully fall back to built-in heuristics instead of failing the build.
+  }
 
   const wakeTime = profile?.wakeTime ?? onboarding?.wakeTime ?? "07:00";
   const sleepTime = profile?.sleepTime ?? onboarding?.sleepTime ?? "22:00";
