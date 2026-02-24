@@ -2,8 +2,10 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import type { Onboarding, Supplement, UserProfile } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { getAnthropicApiKey, generateWithClaude } from "@/lib/anthropic";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 type SupplementRow = { name: string; dosage: string; scheduleTime: string; frequency: string };
 
@@ -140,72 +142,75 @@ function hasCopper(supplements: SupplementRow[]): boolean {
   return supplements.some((s) => s.name.toLowerCase().includes("copper"));
 }
 
+const DEFAULT_FALLBACK = buildFallbackInsights([], "07:00", "22:00", [], []);
+
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  let supplements: Supplement[] = [];
-  let profile: UserProfile | null = null;
-  let onboarding: Onboarding | null = null;
-
   try {
-    [supplements, profile, onboarding] = await Promise.all([
-      prisma.supplement.findMany({
-        where: { userId: session.user.id },
-        orderBy: { scheduleTime: "asc" },
-      }),
-      prisma.userProfile.findUnique({ where: { userId: session.user.id } }),
-      prisma.onboarding.findUnique({ where: { userId: session.user.id } }),
-    ]);
-  } catch (error) {
-    console.error("AI plan Prisma error", error);
-    // On platforms where DATABASE_URL / SQLite is not available at build time (e.g. Vercel),
-    // we gracefully fall back to built-in heuristics instead of failing the build.
-  }
-
-  const wakeTime = profile?.wakeTime ?? onboarding?.wakeTime ?? "07:00";
-  const sleepTime = profile?.sleepTime ?? onboarding?.sleepTime ?? "22:00";
-  let mealTimes: string[] = [];
-  try {
-    const mealTimesRaw = profile?.mealTimes ?? onboarding?.mealTimes;
-    if (mealTimesRaw) {
-      mealTimes = typeof mealTimesRaw === "string" ? JSON.parse(mealTimesRaw) : mealTimesRaw;
-      if (!Array.isArray(mealTimes)) mealTimes = [];
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-  } catch {
-    mealTimes = [];
-  }
-  let goals: string[] = [];
-  try {
-    const goalsRaw = profile?.goals ?? onboarding?.goals;
-    if (goalsRaw) {
-      goals = typeof goalsRaw === "string" ? JSON.parse(goalsRaw) : goalsRaw;
-      if (!Array.isArray(goals)) goals = [];
+
+    let supplements: Supplement[] = [];
+    let profile: UserProfile | null = null;
+    let onboarding: Onboarding | null = null;
+
+    const { prisma } = await import("@/lib/prisma");
+    try {
+      [supplements, profile, onboarding] = await Promise.all([
+        prisma.supplement.findMany({
+          where: { userId: session.user.id },
+          orderBy: { scheduleTime: "asc" },
+        }),
+        prisma.userProfile.findUnique({ where: { userId: session.user.id } }),
+        prisma.onboarding.findUnique({ where: { userId: session.user.id } }),
+      ]);
+    } catch (dbError) {
+      console.error("AI plan Prisma error", dbError);
+      return NextResponse.json({ ...DEFAULT_FALLBACK, source: "built-in" }, { status: 200 });
     }
-  } catch {
-    goals = [];
-  }
 
-  const supplementList: SupplementRow[] = supplements.map((s) => ({
-    name: s.name,
-    dosage: s.dosage,
-    scheduleTime: s.scheduleTime,
-    frequency: s.frequency,
-  }));
+    const wakeTime = profile?.wakeTime ?? onboarding?.wakeTime ?? "07:00";
+    const sleepTime = profile?.sleepTime ?? onboarding?.sleepTime ?? "22:00";
+    let mealTimes: string[] = [];
+    try {
+      const mealTimesRaw = profile?.mealTimes ?? onboarding?.mealTimes;
+      if (mealTimesRaw) {
+        mealTimes = typeof mealTimesRaw === "string" ? JSON.parse(mealTimesRaw) : mealTimesRaw;
+        if (!Array.isArray(mealTimes)) mealTimes = [];
+      }
+    } catch {
+      mealTimes = [];
+    }
+    let goals: string[] = [];
+    try {
+      const goalsRaw = profile?.goals ?? onboarding?.goals;
+      if (goalsRaw) {
+        goals = typeof goalsRaw === "string" ? JSON.parse(goalsRaw) : goalsRaw;
+        if (!Array.isArray(goals)) goals = [];
+      }
+    } catch {
+      goals = [];
+    }
 
-  const fallback = buildFallbackInsights(supplementList, wakeTime, sleepTime, mealTimes, goals);
+    const supplementList: SupplementRow[] = supplements.map((s) => ({
+      name: s.name,
+      dosage: s.dosage,
+      scheduleTime: s.scheduleTime,
+      frequency: s.frequency,
+    }));
 
-  if (!getAnthropicApiKey()) {
-    return NextResponse.json({
-      ...fallback,
-      source: "built-in",
-    });
-  }
+    const fallback = buildFallbackInsights(supplementList, wakeTime, sleepTime, mealTimes, goals);
 
-  try {
-    const prompt = `You are a supplement optimization assistant. Analyze this user's routine and supplements and return ONLY valid JSON (no markdown) in this exact shape:
+    if (!getAnthropicApiKey()) {
+      return NextResponse.json({
+        ...fallback,
+        source: "built-in",
+      });
+    }
+
+    try {
+      const prompt = `You are a supplement optimization assistant. Analyze this user's routine and supplements and return ONLY valid JSON (no markdown) in this exact shape:
 {
   "timingImprovements": ["array of 3–5 short tips: when to take each supplement and why"],
   "safetyNotes": ["array of 2–4 warnings about interactions or intake rules"],
@@ -222,25 +227,29 @@ User data:
 
 Write tips in English, briefly. For optimalSchedule use specific times (e.g. "08:00", "20:00") based on absorption, meals, and sleep.`;
 
-    const raw = await generateWithClaude({ prompt, maxTokens: 1024 }) || "{}";
-    const json = JSON.parse(raw.replace(/^```json?\s*|\s*```$/g, ""));
-    const optimal = Array.isArray(json.optimalSchedule) ? json.optimalSchedule.slice(0, 15) : fallback.optimalSchedule;
-    const spacing = Array.isArray(json.spacingRules) ? json.spacingRules.slice(0, 5) : fallback.spacingRules;
-    return NextResponse.json({
-      timingImprovements: Array.isArray(json.timingImprovements) ? json.timingImprovements.slice(0, 6) : fallback.timingImprovements,
-      safetyNotes: Array.isArray(json.safetyNotes) ? json.safetyNotes.slice(0, 4) : fallback.safetyNotes,
-      suggestions: Array.isArray(json.suggestions) ? json.suggestions.slice(0, 6) : fallback.suggestions,
-      optimalSchedule: optimal,
-      spacingRules: spacing,
-      source: "claude",
-    });
-  } catch {
-    return NextResponse.json(
-      {
-        ...fallback,
-        source: "built-in",
-      },
-      { status: 200 }
-    );
+      const raw = await generateWithClaude({ prompt, maxTokens: 1024 }) || "{}";
+      const json = JSON.parse(raw.replace(/^```json?\s*|\s*```$/g, ""));
+      const optimal = Array.isArray(json.optimalSchedule) ? json.optimalSchedule.slice(0, 15) : fallback.optimalSchedule;
+      const spacing = Array.isArray(json.spacingRules) ? json.spacingRules.slice(0, 5) : fallback.spacingRules;
+      return NextResponse.json({
+        timingImprovements: Array.isArray(json.timingImprovements) ? json.timingImprovements.slice(0, 6) : fallback.timingImprovements,
+        safetyNotes: Array.isArray(json.safetyNotes) ? json.safetyNotes.slice(0, 4) : fallback.safetyNotes,
+        suggestions: Array.isArray(json.suggestions) ? json.suggestions.slice(0, 6) : fallback.suggestions,
+        optimalSchedule: optimal,
+        spacingRules: spacing,
+        source: "claude",
+      });
+    } catch {
+      return NextResponse.json(
+        {
+          ...fallback,
+          source: "built-in",
+        },
+        { status: 200 }
+      );
+    }
+  } catch (err) {
+    console.error("AI plan route error", err);
+    return NextResponse.json({ ...DEFAULT_FALLBACK, source: "built-in" }, { status: 200 });
   }
 }

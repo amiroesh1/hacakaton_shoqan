@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAnthropicApiKey, chatWithClaude } from "@/lib/anthropic";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   return NextResponse.json({ ok: true, message: "Chat API is running. Send POST with { messages: [{ role: \"user\", content: \"...\" }] }" });
 }
